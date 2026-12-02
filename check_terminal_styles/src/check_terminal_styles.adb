@@ -160,7 +160,22 @@ begin
    Check_Generated_Artifacts;
 
    Run_Command ("build terminal_styles library", Root, Build_Command);
-   Run_Command ("run terminal_styles GNATprove release check", Root, Gnatprove_Check_Command);
+   --  GNATprove speed, on top of the documented release command. -j0 uses
+   --  every core (gnatprove defaults to one). Z3 goes first: it settles the
+   --  nonlinear-arithmetic checks CVC5 can spend thousands of steps on, and
+   --  CVC5 still follows for the rest; Alt-Ergo stays last, where its fast
+   --  failures cost nothing. --memcached-server=file:<dir> (no server
+   --  involved) keeps every proved result in obj/gnatprove-cache and reuses
+   --  it on later runs, so after an edit only the touched checks are proved
+   --  again; CI saves and restores that folder between runs. The path must
+   --  be absolute and the folder must exist.
+   Ada.Directories.Create_Path (Root & "/obj/gnatprove-cache");
+   Run_Command
+     ("run terminal_styles GNATprove release check",
+      Root,
+      Gnatprove_Check_Command
+      & " -j0 --prover=z3,cvc5,altergo --memcached-server="
+      & Project_Tools.Processes.Shell_Quote ("file:" & Root & "/obj/gnatprove-cache"));
    Run_Command ("build terminal_styles tests", Root & "/tests", Build_Command);
    Run_Command ("run terminal_styles tests", Root & "/tests", Tests_Run_Command);
    Run_Command ("run terminal_styles Alire test action", Root, Test_Command);
